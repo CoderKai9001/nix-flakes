@@ -102,7 +102,6 @@
    sioyek
    zip
    unzip
-   lean4
    spotify
    heroic
    qbittorrent
@@ -111,6 +110,7 @@
    kdePackages.okular
    fastfetch   
    drawio
+   mousepad
    gh
    # Slice SDDM theme (flake input), installed where SDDM looks for themes.
    (stdenvNoCC.mkDerivation {
@@ -120,6 +120,10 @@
      installPhase = ''
        mkdir -p $out/share/sddm/themes/sddm-slice
        cp -r . $out/share/sddm/themes/sddm-slice
+       # Upstream metadata lacks QtVersion, so SDDM treats it as a Qt5 theme
+       # and looks for `sddm-greeter`, which the Qt6 SDDM build doesn't ship.
+       grep -q '^QtVersion=' $out/share/sddm/themes/sddm-slice/metadata.desktop \
+         || echo 'QtVersion=6' >> $out/share/sddm/themes/sddm-slice/metadata.desktop
      '';
    })
 ];
