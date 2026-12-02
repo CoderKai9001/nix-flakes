@@ -2,7 +2,7 @@
 # your system. Help is available in the configuration.nix(5) man page, on
 # https://search.nixos.org/options and in the NixOS manual (`nixos-help`).
 
-{ config, pkgs, ... }:
+{ config, pkgs, sddm-slice, ... }:
 
 {
   imports =
@@ -27,6 +27,14 @@
 
   # Enable networking
   networking.networkmanager.enable = true;
+
+  # College VPN (vpn2.iiit.ac.in). The OpenVPN plugin lets NetworkManager
+  # import linux.ovpn, so the VPN can be toggled like any other connection.
+  networking.networkmanager.plugins = [ pkgs.networkmanager-openvpn ];
+  # systemd-resolved gives split DNS: only *.iiit.ac.in lookups go to the
+  # campus DNS servers while the VPN is up; everything else uses the normal DNS.
+  services.resolved.enable = true;
+  networking.networkmanager.dns = "systemd-resolved";
 
   # Set your time zone.
   time.timeZone = "Asia/Kolkata";
@@ -100,6 +108,20 @@
    qbittorrent
    xwayland-satellite
    google-chrome
+   kdePackages.okular
+   fastfetch   
+   drawio
+   gh
+   # Slice SDDM theme (flake input), installed where SDDM looks for themes.
+   (stdenvNoCC.mkDerivation {
+     pname = "sddm-slice";
+     version = "1.5.1";
+     src = sddm-slice;
+     installPhase = ''
+       mkdir -p $out/share/sddm/themes/sddm-slice
+       cp -r . $out/share/sddm/themes/sddm-slice
+     '';
+   })
 ];
 environment.sessionVariables.DISABLE_AUTOUPDATER = "1";
   # ---------------------------------------------------------------- desktop
@@ -146,27 +168,29 @@ environment.sessionVariables.DISABLE_AUTOUPDATER = "1";
   # etc. still accept a fingerprint.
   security.pam.services.login.fprintAuth = false;
 
-  # Boot straight into niri with no password prompt (initial_session).
-  # Later logins -- after you log out of niri -- get the tuigreet prompt
-  # instead, which is also how you would pick a different session.
-  services.greetd = {
-    enable = true;
-    settings = {
-      initial_session = {
-        user = "aditya";
-        command = "niri-session";
-      };
-      default_session = {
-        user = "greeter";
-        command = "${pkgs.tuigreet}/bin/tuigreet --time --remember --cmd niri-session";
-      };
+  # Log in through SDDM, with its greeter on Wayland (no X server needed). Don't
+  # enable autologin: typing the password here is what unlocks the keyring.
+  # SDDM's PAM service goes through "login", where gnome-keyring adds its unlock
+  # hook and fingerprint auth is off (above), so the password always reaches it.
+  # The login password and the "login" keyring password must match.
+  services.displayManager = {
+    sddm = {
+      enable = true;
+      wayland.enable = true;
+      # Slice is a Qt6 theme; its QML imports need Qt5Compat graphical
+      # effects and the virtual keyboard module in the greeter.
+      theme = "sddm-slice";
+      extraPackages = with pkgs.kdePackages; [ qt5compat qtvirtualkeyboard ];
     };
+    defaultSession = "niri";
   };
+  services.gnome.gnome-keyring.enable = true;
 
   # Noctalia ships only its own icon glyph font; text rendering falls back to
   # fontconfig, which had nothing but DejaVu on this system.
   fonts.packages = with pkgs; [
     inter
+    roboto # default font of the Slice SDDM theme
     noto-fonts
     noto-fonts-color-emoji
     nerd-fonts.jetbrains-mono

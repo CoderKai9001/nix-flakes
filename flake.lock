@@ -68,7 +68,24 @@
       "inputs": {
         "nixpkgs": "nixpkgs",
         "nixpkgs-unstable": "nixpkgs-unstable",
-        "noctalia": "noctalia"
+        "noctalia": "noctalia",
+        "sddm-slice": "sddm-slice"
+      }
+    },
+    "sddm-slice": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1733329547,
+        "narHash": "sha256-+SgHhOXl/HpW3xsvfPVYH4uEQ8/J7G23ThCCaIw/29Y=",
+        "owner": "EricKotato",
+        "repo": "sddm-slice",
+        "rev": "98996b49e0d5657f94cc0cfb71480da76c83b008",
+        "type": "github"
+      },
+      "original": {
+        "owner": "EricKotato",
+        "repo": "sddm-slice",
+        "type": "github"
       }
     }
   },

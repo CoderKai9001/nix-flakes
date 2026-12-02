@@ -15,10 +15,16 @@
     # Only claude-code is taken from here, via the overlay below. 26.05 lags
     # several hundred patch versions behind upstream on this package.
     nixpkgs-unstable.url = "github:NixOS/nixpkgs/nixos-unstable";
+
+    # SDDM login theme (a plain repo, not a flake). Packaged in configuration.nix.
+    sddm-slice = {
+      url = "github:EricKotato/sddm-slice";
+      flake = false;
+    };
   };
 
   outputs =
-    { nixpkgs, nixpkgs-unstable, noctalia, ... }:
+    { nixpkgs, nixpkgs-unstable, noctalia, sddm-slice, ... }:
     let
       # NOTE: must `import` nixpkgs-unstable rather than use its
       # `legacyPackages`. legacyPackages is pre-instantiated with the default
@@ -36,6 +42,7 @@
     {
       nixosConfigurations.nixos = nixpkgs.lib.nixosSystem {
         system = "x86_64-linux";
+        specialArgs = { inherit sddm-slice; };
         modules = [
           ./configuration.nix
           noctalia.nixosModules.default
