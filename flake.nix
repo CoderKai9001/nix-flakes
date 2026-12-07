@@ -16,15 +16,17 @@
     # several hundred patch versions behind upstream on this package.
     nixpkgs-unstable.url = "github:NixOS/nixpkgs/nixos-unstable";
 
-    # SDDM login theme (a plain repo, not a flake). Packaged in configuration.nix.
-    sddm-slice = {
-      url = "github:EricKotato/sddm-slice";
-      flake = false;
-    };
+    luciole.url = "github:noctalia-dev/luciole";
+
+    # Noctalia Greeter: a greetd login greeter matching the Noctalia look.
+    # Provides nixosModules.default (services.displayManager.noctalia-greeter),
+    # which also turns greetd on. Builds from its own pinned nixpkgs (no cachix),
+    # so the first rebuild compiles it locally.
+    noctalia-greeter.url = "github:noctalia-dev/noctalia-greeter";
   };
 
   outputs =
-    { nixpkgs, nixpkgs-unstable, noctalia, sddm-slice, ... }:
+    { nixpkgs, nixpkgs-unstable, noctalia, luciole, noctalia-greeter, ... }:
     let
       # NOTE: must `import` nixpkgs-unstable rather than use its
       # `legacyPackages`. legacyPackages is pre-instantiated with the default
@@ -42,10 +44,11 @@
     {
       nixosConfigurations.nixos = nixpkgs.lib.nixosSystem {
         system = "x86_64-linux";
-        specialArgs = { inherit sddm-slice; };
         modules = [
           ./configuration.nix
           noctalia.nixosModules.default
+          luciole.nixosModules.default
+          noctalia-greeter.nixosModules.default
           { nixpkgs.overlays = [ overlay ]; }
         ];
       };

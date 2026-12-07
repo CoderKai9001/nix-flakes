@@ -2,7 +2,7 @@
 # your system. Help is available in the configuration.nix(5) man page, on
 # https://search.nixos.org/options and in the NixOS manual (`nixos-help`).
 
-{ config, pkgs, sddm-slice, ... }:
+{ config, pkgs, ... }:
 
 {
   imports =
@@ -64,6 +64,10 @@
     layout = "us";
     variant = "";
   };
+  
+  # Luciole stuff
+  programs.luciole.enable = true;
+  services.gvfs.enable = true;
 
   # Define a user account. Don't forget to set a password with ‘passwd’.
   users.users."aditya" = {
@@ -112,20 +116,11 @@
    drawio
    mousepad
    gh
-   # Slice SDDM theme (flake input), installed where SDDM looks for themes.
-   (stdenvNoCC.mkDerivation {
-     pname = "sddm-slice";
-     version = "1.5.1";
-     src = sddm-slice;
-     installPhase = ''
-       mkdir -p $out/share/sddm/themes/sddm-slice
-       cp -r . $out/share/sddm/themes/sddm-slice
-       # Upstream metadata lacks QtVersion, so SDDM treats it as a Qt5 theme
-       # and looks for `sddm-greeter`, which the Qt6 SDDM build doesn't ship.
-       grep -q '^QtVersion=' $out/share/sddm/themes/sddm-slice/metadata.desktop \
-         || echo 'QtVersion=6' >> $out/share/sddm/themes/sddm-slice/metadata.desktop
-     '';
-   })
+   unrar
+   imv # image viewer (Wayland), default for photos
+   mpv # media player, default for videos
+   duf
+   steam
 ];
 environment.sessionVariables.DISABLE_AUTOUPDATER = "1";
   # ---------------------------------------------------------------- desktop
@@ -133,7 +128,7 @@ environment.sessionVariables.DISABLE_AUTOUPDATER = "1";
   # The niri module also sets up xdg portals and gnome-keyring, which
   # Noctalia uses as its Secret Service provider.
   programs.niri.enable = true;
-
+ 
   programs.ssh.extraConfig = ''
     AddKeysToAgent yes
   '';
@@ -172,23 +167,66 @@ environment.sessionVariables.DISABLE_AUTOUPDATER = "1";
   # etc. still accept a fingerprint.
   security.pam.services.login.fprintAuth = false;
 
-  # Log in through SDDM, with its greeter on Wayland (no X server needed). Don't
-  # enable autologin: typing the password here is what unlocks the keyring.
-  # SDDM's PAM service goes through "login", where gnome-keyring adds its unlock
-  # hook and fingerprint auth is off (above), so the password always reaches it.
-  # The login password and the "login" keyring password must match.
+  # Log in through the Noctalia Greeter, a greetd greeter on Wayland that
+  # matches the Noctalia shell look. The module (noctalia-greeter.nixosModules
+  # .default in flake.nix) auto-enables greetd and points its default session at
+  # noctalia-greeter-session. Don't enable autologin: typing the password here
+  # is what unlocks the gnome-keyring (Noctalia's Secret Service provider).
   services.displayManager = {
-    sddm = {
+    noctalia-greeter = {
       enable = true;
-      wayland.enable = true;
-      # Slice is a Qt6 theme; its QML imports need Qt5Compat graphical
-      # effects and the virtual keyboard module in the greeter.
-      theme = "sddm-slice";
-      extraPackages = with pkgs.kdePackages; [ qt5compat qtvirtualkeyboard ];
+      # greeter.toml, rendered declaratively into the Nix store and relinked on
+      # every activation. See examples/greeter.toml in the noctalia-greeter repo
+      # for the full schema (appearance.scheme, palette, wallpaper, clock, ...).
+      settings = {
+        session.default = "niri";
+        # Built-in scheme. Set to "Synced" to mirror the running Noctalia shell's
+        # palette/wallpaper (that path needs a sync; see passwordless-sync-users).
+        appearance.scheme = "Noctalia";
+        keyboard.layout = "us";
+      };
     };
     defaultSession = "niri";
   };
+
+  # greetd runs its own PAM service. Mirror the old SDDM behaviour: keep the
+  # greeter password-only (so the typed password reaches gnome-keyring rather
+  # than fingerprint short-circuiting it) and let pam_gnome_keyring unlock the
+  # keyring at login.
+  security.pam.services.greetd = {
+    fprintAuth = false;
+    enableGnomeKeyring = true;
+  };
   services.gnome.gnome-keyring.enable = true;
+
+  # Default apps: imv for photos, mpv for videos, mousepad for text/config
+  # files. This writes the XDG mimeapps.list associations; the packages
+  # themselves are in environment.systemPackages above (imv ships imv.desktop,
+  # mpv ships mpv.desktop, mousepad ships org.xfce.mousepad.desktop).
+  xdg.mime.defaultApplications =
+    let
+      images = [
+        "image/jpeg" "image/png" "image/gif" "image/webp" "image/bmp"
+        "image/tiff" "image/svg+xml" "image/avif" "image/heic" "image/heif"
+      ];
+      videos = [
+        "video/mp4" "video/x-matroska" "video/webm" "video/quicktime"
+        "video/x-msvideo" "video/mpeg" "video/x-flv" "video/3gpp"
+        "video/ogg" "video/x-m4v" "video/x-ms-wmv"
+      ];
+      texts = [
+        "text/plain" "application/json" "application/yaml" "text/yaml"
+        "application/x-yaml" "application/xml" "text/xml" "text/markdown"
+        "text/csv" "application/toml" "text/x-log" "text/x-python"
+        "application/x-shellscript" "text/x-shellscript" "application/javascript"
+        "text/css"
+      ];
+    in
+    builtins.listToAttrs (
+      map (t: { name = t; value = "imv.desktop"; }) images
+      ++ map (t: { name = t; value = "mpv.desktop"; }) videos
+      ++ map (t: { name = t; value = "org.xfce.mousepad.desktop"; }) texts
+    );
 
   # Noctalia ships only its own icon glyph font; text rendering falls back to
   # fontconfig, which had nothing but DejaVu on this system.
