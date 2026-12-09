@@ -121,6 +121,7 @@
    mpv # media player, default for videos
    duf
    steam
+   yazi
 ];
 environment.sessionVariables.DISABLE_AUTOUPDATER = "1";
   # ---------------------------------------------------------------- desktop
@@ -253,6 +254,20 @@ hardware.graphics = {
   enable = true;
   enable32Bit = true;
 };
+
+  # Cap battery charge at 85% to slow Li-ion calendar aging. This laptop lives
+  # plugged in at a desk most of the day, so without a cap the cell would sit
+  # pinned at 100% (its highest voltage) for hours — the worst case for wear.
+  # thinkpad_acpi exposes the thresholds in sysfs; the values are stored in the
+  # embedded controller and survive reboot/suspend, so tmpfiles just re-asserts
+  # them at boot. start (80) < end (85) is required or the EC rejects the write,
+  # and the start line is listed first so the lower start is applied before the
+  # end constraint. A small 80/85 band also avoids constant micro-charging while
+  # docked, while still leaving ~85% on hand for the couple of hours off AC.
+  systemd.tmpfiles.rules = [
+    "w /sys/class/power_supply/BAT0/charge_control_start_threshold - - - - 80"
+    "w /sys/class/power_supply/BAT0/charge_control_end_threshold - - - - 85"
+  ];
 
 # Some programs need SUID wrappers, can be configured further or are
   # started in user sessions.
