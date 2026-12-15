@@ -122,6 +122,9 @@
    duf
    steam
    yazi
+   scanmem
+   imhex
+   wl-clipboard
 ];
 environment.sessionVariables.DISABLE_AUTOUPDATER = "1";
   # ---------------------------------------------------------------- desktop
