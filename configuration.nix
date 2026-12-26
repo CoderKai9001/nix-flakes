@@ -14,7 +14,8 @@
   boot.loader.systemd-boot.enable = true;
   boot.loader.efi.canTouchEfiVariables = true;
   boot.loader.systemd-boot.configurationLimit = 10;
-  
+  boot.binfmt.emulatedSystems = [ "aarch64-linux" ];
+
   nix.gc = { automatic = true; dates = "weekly"; options = "--delete-older-than 14d"; };
   nix.settings.auto-optimise-store = true;
   
@@ -68,7 +69,7 @@
   # Luciole stuff
   programs.luciole.enable = true;
   services.gvfs.enable = true;
-
+  services.tailscale.enable = true;
   # Define a user account. Don't forget to set a password with ‘passwd’.
   users.users."aditya" = {
     isNormalUser = true;
@@ -81,6 +82,12 @@
   # Allow unfree packages
   nixpkgs.config.allowUnfree = true;
 
+
+  fileSystems."/mnt/shared" = {
+    device = "/dev/disk/by-uuid/B2E40106E400CE93";
+    fsType = "ntfs3";
+    options = [ "uid=1000" "gid=100" "umask=022" "nofail" ];
+  };
   # List packages installed in system profile.
   # You can use https://search.nixos.org/ to find more packages (and options).
  environment.systemPackages = with pkgs; [
@@ -125,6 +132,13 @@
    scanmem
    imhex
    wl-clipboard
+   blender 
+   uv
+   parted
+   tailscale
+   rpi-imager
+   pixi
+   btop
 ];
 environment.sessionVariables.DISABLE_AUTOUPDATER = "1";
   # ---------------------------------------------------------------- desktop
@@ -137,6 +151,11 @@ environment.sessionVariables.DISABLE_AUTOUPDATER = "1";
     AddKeysToAgent yes
   '';
   programs.git.enable = true;
+
+  # Run generic (non-Nix) dynamically-linked ELF binaries, e.g. the
+  # conda-forge python/pytorch that `pixi` installs. Without this,
+  # /lib64/ld-linux-x86-64.so.2 is only NixOS's stub loader.
+  programs.nix-ld.enable = true;
 
   # zsh as login shell (also adds it to /etc/shells and sets up completion)
   programs.zsh = {
