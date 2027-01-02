@@ -70,11 +70,26 @@
   programs.luciole.enable = true;
   services.gvfs.enable = true;
   services.tailscale.enable = true;
+  services.cloudflare-warp = {
+    enable = true;
+    package = pkgs.cloudflare-warp.overrideAttrs (old: {
+      # Cloudflare rotates its APT pool. The versioned endpoint still serves
+      # the original package, verified against the hash pinned by Nixpkgs.
+      src = pkgs.fetchurl {
+        url = "https://downloads.cloudflareclient.com/v1/download/noble-intel/version/${old.version}";
+        name = "cloudflare-warp_${old.version}_amd64.deb";
+        hash = old.src.outputHash;
+      };
+    });
+  };
+  # Allow DDC/CI brightness control for external monitors.
+  hardware.i2c.enable = true;
+
   # Define a user account. Don't forget to set a password with ‘passwd’.
   users.users."aditya" = {
     isNormalUser = true;
     description = "Aditya";
-    extraGroups = [ "networkmanager" "wheel" ];
+    extraGroups = [ "networkmanager" "wheel" "i2c" ];
     packages = with pkgs; [];
     shell = pkgs.zsh;
   };
@@ -98,9 +113,9 @@
    fuzzel
    brave
    neovim
-   claude-code
    tmux
    playerctl # used by niri's default XF86AudioPlay/Next/Prev binds
+   ddcutil
    vscode-fhs
    ghostty
    tealdeer
